@@ -9,6 +9,8 @@ Every number below is reproduced by:
 ```bash
 python scripts/make_report.py        # reports/: main results, seeds, windows, risk target, figures
 python scripts/improvement_study.py  # §4: the experiments that motivated the improvements
+python scripts/run_risk_study.py     # §7b-7d: realised volatility, matched pairs, targets, uncertainty
+python scripts/run_synthetic_experiments.py  # §7e: synthetic experiments
 ```
 
 > **Data correction.** Data validation found that the originally committed CSV began with a
@@ -26,7 +28,10 @@ python scripts/improvement_study.py  # §4: the experiments that motivated the i
 | Does MCLLR work as originally proposed? | **No.** It is significantly worse than ridge (DM p = 0.01) with −6.6% OOS R², and its 95% intervals cover only 36% of outcomes. |
 | Can it be fixed? | **Yes, mechanically.** With local ridge shrinkage, standardised distances, predictive variance and nested tuning it becomes the best return forecaster (+0.36% OOS R², calibrated intervals, +1.2%/yr economic value). |
 | Is that edge real? | **Weak.** Clark–West p = 0.055 (just short of 5%), stable across random seeds, but **not robust to the training window** (negative at 120 and 360 months). |
-| Does locality ever clearly help? | **Yes — for risk.** Forecasting next-month volatility (|return|), the regime-state MCLLR is the best model with **+4.65% OOS R², DM p = 0.001, CW p < 0.001**. |
+| Does locality ever clearly help? | **Yes — for risk.** On the monthly proxy \|return\| the regime-state MCLLR is best (+4.65%, DM p = 0.001). On realised volatility from daily data, deterministic local ridge doubles global ridge on the five factors (17.9% vs 8.0%, p < 0.001). |
+| Stochastic or deterministic locality? | **Deterministic.** With the same kernel, MCLLR is ~9% less accurate than local ridge (DM p ≤ 0.003); regime-state vs factor-space makes no difference (p > 0.5). |
+| Does anything beat volatility persistence? | **No, not significantly.** With past realised volatility as a feature all linear models reach 38–41% OOS R²; best vs HAR p = 0.16. |
+| Is the uncertainty right? | **Only with residual variance.** The Monte Carlo spread is < 2% of predictive variance (5–14% coverage alone); total gives 92.5–95% at the 95% level. |
 
 ---
 
@@ -168,6 +173,8 @@ robust.
 
 ## 7. Where locality pays off: forecasting risk
 
+### 7a. Monthly proxy target (first risk experiment)
+
 Forecasting the **absolute** next-month market excess return (a simple volatility proxy;
 `experiments/improved/config_risk.yaml`, same folds):
 
@@ -188,6 +195,52 @@ Forecasting the **absolute** next-month market excess return (a simple volatilit
 - The regime model's advantage builds steadily from the early 1990s, with a large jump in 2020
   (`reports/figures/fig7_risk_target.png`), so it is not driven by a single episode.
 
+### 7b. Realised volatility from daily data (primary risk experiment)
+
+The proxy is noisy (correlation 0.52 with realised volatility) and had no volatility benchmark, so the
+study was repeated with `RVOL_{t+1} = sqrt(Σ_d Mkt-RF_d²)` from the daily Fama–French file
+(`experiments/improved/config_realized_vol.yaml`, same 42 folds; construction in `docs/METHODOLOGY.md` §3).
+Full table: `reports/tables/risk_realized_vol.md`.
+
+| Model | OOS R² | 95% coverage |
+|---|---|---|
+| Local ridge, regime state, factors + RV (deterministic) | **+41.24%** | 94.0% |
+| MCLLR, regime state, factors + RV (stochastic) | +40.21% | 95.0% |
+| Ridge, factors + RV (global) | +39.88% | 95.0% |
+| HAR (realised-vol history) | +38.30% | 95.8% |
+| Local ridge, factor space | +17.85% | 93.3% |
+| Local ridge, regime state | +17.39% | 91.3% |
+| MCLLR, factor space | +10.95% | 93.7% |
+| MCLLR, regime state | +9.98% | 92.5% |
+| Ridge, five factors | +8.01% | 93.3% |
+
+### 7c. Matched pairs (`reports/tables/risk_pairwise_dm.md`)
+
+| Question | Winner | MSE ratio | DM p |
+|---|---|---|---|
+| Deterministic locality vs global (factors) | local ridge | 0.893 | < 0.001 |
+| Stochastic vs deterministic (factor space) | local ridge | 1.084 | 0.003 |
+| Stochastic vs deterministic (regime state) | local ridge | 1.090 | < 0.001 |
+| Regime-state vs factor-space (MCLLR) | — | 1.011 | 0.518 |
+| Factors + RV vs HAR | — | 0.974 | 0.204 |
+| Full regime-state MCLLR vs HAR | — | 0.969 | 0.161 |
+
+Targets (`risk_target_comparison.md`): HAR reaches 15.0% on |r|, 10.5% on r², 38.3% on RVOL and 41.9% on
+log RVOL; the proxies show a third or less of the predictability, while forecasts trained on |r| still
+correlate 0.53–0.56 with realised volatility — the gap is target noise.
+
+### 7d. Uncertainty decomposition (`uncertainty_ablation.md`)
+
+| MCLLR variant | Epistemic share | 95% cov., epistemic only | 95% cov., total |
+|---|---|---|---|
+| Factor space | 0.15% | 4.8% | 93.7% |
+| Regime state | 0.42% | 10.1% | 92.5% |
+| Regime state, factors + RV | 1.04% | 14.1% | 95.0% |
+
+### 7e. Synthetic experiments
+
+<!-- SYNTHETIC ASSESSMENT -->
+
 ---
 
 ## 8. Conclusions
@@ -198,20 +251,22 @@ Forecasting the **absolute** next-month market excess return (a simple volatilit
    predictive variance and honest tuning turn MCLLR into the best return forecaster tested, with
    calibrated uncertainty and positive economic value — but its edge over the historical mean is
    borderline (CW p ≈ 0.06) and not robust to the training window.
-3. **Locality works where regimes matter.** For risk (volatility) forecasting, MCLLR with locality
-   defined on the market regime is significantly better than the benchmark (+4.65% OOS R²,
-   p ≤ 0.001) and more accurate than global ridge.
+3. **Locality works where regimes matter — in its deterministic form.** For realised volatility,
+   kernel-weighted local ridge doubles the five-factor global model (17.9% vs 8.0% OOS R²); MCLLR's
+   stochastic sampling is significantly less accurate than that deterministic counterpart, and
+   regime-state and factor-space neighbourhoods perform the same.
+4. **Persistence dominates risk.** With past realised volatility as a feature, all linear models reach
+   38–41% and none significantly beats HAR.
+5. **Calibration comes from the aleatoric term.** The Monte Carlo spread is < 2% of the predictive
+   variance; residual variance makes the intervals calibrated.
 
 Suggested framing:
 
-> Stochastic local linear models do not reliably beat the historical mean for monthly equity-premium
-> forecasts; as originally specified, MCLLR is significantly worse. With local shrinkage, predictive
-> variance and nested tuning it becomes the best return model tested (+0.36% OOS R², Clark–West
-> p = 0.055, +1.2% annual certainty-equivalent gain), though this edge is sensitive to the
-> estimation window. When the target is risk rather than return, MCLLR with locality defined on the
-> market regime significantly outperforms the historical mean and has the highest accuracy of all
-> models, ahead of global ridge (+4.65% OOS R², Diebold–Mariano p = 0.001), supporting the hypothesis
-> that locality captures regime-dependent *risk* dynamics.
+> Next-month market risk is highly predictable from public factor data and returns are not. Locality
+> roughly doubles the accuracy of a five-factor linear risk model, but deterministic kernel weighting does
+> so more reliably than the stochastic sampling of MCLLR, and once past realised volatility is known no
+> linear model significantly beats the HAR benchmark. MCLLR's Monte Carlo spread is not a valid uncertainty
+> measure on its own; adding local residual variance yields calibrated intervals.
 
 ---
 
@@ -219,8 +274,10 @@ Suggested framing:
 
 - **Return forecasts:** the positive result is window-dependent; a combination or shrinkage of the
   forecast toward the historical mean (Campbell–Thompson restrictions) could add robustness.
-- **Risk target:** |r| is a noisy volatility proxy; daily data would allow realised volatility and
-  standard volatility benchmarks (e.g. GARCH, HAR), which a full risk study should include.
+- **Risk benchmarks:** realised volatility and HAR are now included; GARCH-family and machine-learning
+  benchmarks are not.
+- **Gaussian intervals** on a skewed positive target over-cover at the 50% level and can have negative
+  lower bounds; log-volatility or quantile intervals are the natural fix.
 - **State variables:** the regime state uses only trailing market volatility and momentum; valuation
   ratios, interest-rate spreads or implied volatility (VIX) need external data.
 - **Single market and frequency:** US monthly factors only.
@@ -244,4 +301,8 @@ Suggested framing:
 | Seed and window robustness | ✅ `scripts/make_report.py` |
 | Pinned dependencies, CI, licence, data citation | ✅ |
 | Forecast combination / Campbell–Thompson restrictions | ⬜ further work |
-| Realised-volatility target from daily data, GARCH/HAR benchmarks | ⬜ further work |
+| Realised-volatility target from daily data, HAR benchmark | ✅ `lrd/core/data/risk_targets.py`, `config_realized_vol.yaml` |
+| Deterministic counterparts, matched-pair tests | ✅ `lrd/improved/models/local_ridge.py`, `scripts/run_risk_study.py` |
+| Uncertainty decomposition and ablation | ✅ `predict_components`, `reports/tables/uncertainty_ablation.md` |
+| Synthetic regime-switching experiments | ✅ `lrd/synthetic/`, `scripts/run_synthetic_experiments.py` |
+| GARCH-family benchmarks | ⬜ further work |

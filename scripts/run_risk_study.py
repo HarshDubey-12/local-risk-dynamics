@@ -319,10 +319,11 @@ def fig_locality(results) -> None:
     ax.set_yticks(range(len(order)), [LABELS[k] for k in order], fontsize=8)
     ax.invert_yaxis()
     ax.axvline(0, color="black", lw=0.8)
+    ax.set_xlim(min(0, min(vals)), max(vals) * 1.12)
     for i, v in enumerate(vals):
         ax.text(v + 0.3, i, f"{v:+.1f}%", va="center", fontsize=8)
     ax.set_xlabel("OOS R² vs historical mean (%)")
-    ax.set_title("Realised-volatility forecasts: global (brown), deterministic local (teal), stochastic local (blue)")
+    ax.set_title("Realised-volatility forecasts\nglobal (brown) · deterministic local (teal) · stochastic local (blue)", fontsize=10)
     save(fig, "fig10_locality_comparison.png")
 
 

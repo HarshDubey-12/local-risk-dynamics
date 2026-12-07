@@ -2,36 +2,49 @@
 
 [![tests](https://github.com/HarshDubey-12/local-risk-dynamics/actions/workflows/tests.yml/badge.svg)](https://github.com/HarshDubey-12/local-risk-dynamics/actions/workflows/tests.yml)
 
-**Deterministic vs stochastic locality in linear models for financial risk.**
+**Deterministic vs stochastic locality in linear models for forecasting next-month market volatility.**
 
-Financial markets are non-stationary: the relationship between risk factors and returns changes
-across regimes, while a global linear regression assumes it never changes. This project asks:
+Financial markets move between calm and turbulent regimes, while a global linear regression assumes
+one fixed relationship. This project asks:
 
-> Can regime-dependent financial behaviour be approximated by many small, **local** linear models
-> instead of one global model — with locality defined deterministically (kernel distance) or
-> stochastically (kernel-weighted sampling)?
+> Where, and in what form, does *locality* help linear models forecast next-month market **risk**
+> (realised volatility) and **return** from the five Fama–French factors?
 
-The proposed model, **Monte Carlo Local Linear Regression (MCLLR)**, samples neighbourhoods of
-similar months with kernel-weighted probabilities, fits a linear model on each, and aggregates the
-forecasts into a prediction and an uncertainty estimate. It is compared with global, deterministic-local
-and stochastic-global alternatives on next-month US market excess returns, using the five
-Fama–French factors as predictors.
+Locality is applied **deterministically** (one kernel-weighted ridge fit) or **stochastically**
+(Monte Carlo Local Linear Regression, MCLLR: ridge fits on kernel-sampled neighbourhoods, averaged),
+with "similar months" measured on the **factor returns** or on a **market regime state**. Models are
+compared in matched pairs that share kernel, features, folds and tuning, so each difference isolates one
+design choice. Synthetic regime-switching data with a known oracle tests the mechanisms.
+
+Start here: [`docs/RESEARCH_DESIGN.md`](docs/RESEARCH_DESIGN.md) (title, abstract, objectives, novelty),
+[`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) (what is forecast, from what, and how, with diagrams),
+[`docs/SUPERVISOR_RESPONSE.md`](docs/SUPERVISOR_RESPONSE.md) (review remarks → changes).
+
+![Research methodology](reports/figures/fig0a_methodology.png)
 
 ## Key findings
 
-- **As originally specified, MCLLR fails:** it is significantly worse than a ridge baseline and the
-  historical-mean benchmark (−6.6% out-of-sample R²), and its 95% intervals cover only ~37% of outcomes.
-- **Why:** unregularised local fits on noisy, weakly predictive data; locality measured on factor
-  returns rather than on the market regime; uncertainty that ignores return noise.
-- **The improved system fixes the mechanics:** local ridge shrinkage, standardised distances,
-  predictive variance and nested walk-forward tuning make MCLLR the best return-forecasting model
-  tested (+0.36% OOS R², calibrated intervals, +1.2% a year for a market-timing investor) — but the
-  edge is borderline (Clark–West p = 0.055) and disappears with 120- or 360-month windows.
-- **Locality pays off for risk:** forecasting next-month volatility (|return|), the regime-state
-  MCLLR is the best model and significantly beats the historical mean (+4.65% OOS R²,
-  Diebold–Mariano p = 0.001, Clark–West p < 0.001).
-- Full results, robustness checks (5 seeds, 3 training windows) and figures:
-  [`reports/README.md`](reports/README.md); discussion: [`docs/MODEL_ASSESSMENT.md`](docs/MODEL_ASSESSMENT.md).
+**Risk (primary; target = next-month realised volatility from daily Fama–French data, 504 out-of-sample months):**
+
+- Risk is highly predictable: every model beats the historical mean (DM p < 0.05); the best reach **38–41% OOS R²**.
+- **Locality helps the factor model:** deterministic local ridge doubles global ridge on the five factors
+  (17.9% vs 8.0% OOS R², DM p < 0.001).
+- **Deterministic beats stochastic locality:** with the same kernel, MCLLR is about 9% less accurate than
+  local ridge (DM p ≤ 0.003). Regime-state and factor-space neighbourhoods perform the same (p > 0.5).
+- **Persistence dominates:** once past realised volatility is a feature, all linear models reach 38–41%
+  and none significantly beats the HAR benchmark (MCLLR vs HAR p = 0.16).
+- **Uncertainty:** the Monte Carlo spread is < 2% of predictive variance (5–14% coverage of 95% intervals on
+  its own); adding local residual variance gives 92.5–95% coverage.
+- **Target construction matters:** the monthly proxy |r| correlates only 0.52 with realised volatility and
+  shows a third or less of its predictability.
+<!-- SYNTHETIC BULLET -->
+
+**Returns (secondary):** as originally specified MCLLR is significantly worse than the historical mean
+(−6.6% OOS R²; 95% intervals cover 36%). The improved MCLLR is the best return model (+0.36%, Clark–West
+p = 0.055, +1.2%/yr for a market-timing investor), but the edge is not robust to the training window.
+
+Tables and figures: [`reports/README.md`](reports/README.md) and `reports/tables/risk_*.md`, `synthetic_*.md`;
+discussion: [`docs/MODEL_ASSESSMENT.md`](docs/MODEL_ASSESSMENT.md).
 
 ## Repository structure
 
@@ -39,22 +52,28 @@ Fama–French factors as predictors.
 local-risk-dynamics/
 ├── README.md                     this file
 ├── docs/
+│   ├── RESEARCH_DESIGN.md        title, abstract, objectives, research questions, novelty
+│   ├── METHODOLOGY.md            targets, five-factor usage, models, uncertainty, evaluation
+│   ├── SYNTHETIC_EXPERIMENTS.md  simulator design and synthetic results
+│   ├── SUPERVISOR_RESPONSE.md    review remarks and where each is addressed
 │   ├── MODEL_ASSESSMENT.md       results, diagnosis, improvements, conclusions
 │   ├── PIPELINE.md               how the standard and improved pipelines work
 │   ├── APP.md                    dashboard screens and design decisions
 │   └── DATA.md                   data source, processing and citations
-├── data/raw/                     Fama–French 5-factor monthly data (Kenneth R. French Data Library)
+├── data/raw/                     Fama–French 5-factor monthly and daily data (Kenneth R. French Data Library)
 ├── lrd/                          Python package
 │   ├── core/                     shared: data loading + validation, splits, model interface,
 │   │                             metrics, significance tests, economic evaluation, tracking
 │   ├── standard/                 original system: 7 models, configs, runners
 │   ├── improved/                 improved system: train-only preparation, nested tuning,
-│   │                             improved and regime-state MCLLR, pipeline
+│   │                             improved and regime-state MCLLR, deterministic local ridge, pipeline
+│   ├── synthetic/                regime-switching simulator with a known oracle
 │   └── comparison.py             runs both systems on shared folds; summaries and tests
-├── experiments/                  YAML configs (standard/, improved/)
+├── experiments/                  YAML configs (standard/, improved/, synthetic/)
 ├── main.py                       end-to-end CLI
 ├── app/dashboard.py              interactive Streamlit dashboard (screens in app/views/)
-├── scripts/                      make_report.py, build_app_results.py, improvement_study.py
+├── scripts/                      make_report.py, run_risk_study.py, run_synthetic_experiments.py,
+│                                 make_diagrams.py, build_app_results.py, improvement_study.py
 ├── reports/                      generated tables and figures for the dissertation
 ├── notebooks/                    four notebooks, one per analysis chapter
 └── tests/                        core/, standard/, improved/, CLI, comparison and dashboard tests
@@ -77,7 +96,10 @@ pip install -r requirements-dev.txt      # + pytest and Jupyter
 
 ```bash
 python -m pytest                          # test suite
-python scripts/make_report.py             # every table and figure in reports/ (~10 min)
+python scripts/make_diagrams.py           # methodology diagrams (seconds)
+python scripts/run_risk_study.py          # realised-volatility study, targets, uncertainty ablation (~5 min)
+python scripts/run_synthetic_experiments.py  # synthetic scenarios, windows, calibration (~30 min)
+python scripts/make_report.py             # return-forecasting tables and figures (~20 min)
 python scripts/build_app_results.py       # precomputed results for the dashboard (~1 min)
 python main.py --system both --rolling    # both systems end to end via the CLI
 streamlit run app/dashboard.py            # interactive dashboard
@@ -100,6 +122,8 @@ streamlit run app/dashboard.py            # interactive dashboard
 | Ridge (tuned) | improved | none | residual standard deviation |
 | **MCLLR (improved)** | improved | kernel-weighted sampling on standardised factors | predictive (spread + residual variance) |
 | **MCLLR (regime state)** | improved | kernel on market regime: trailing volatility and momentum | predictive |
+| Local ridge | improved | one kernel-weighted ridge fit (factor space or regime state) | weighted residual variance |
+| HAR | improved (risk benchmark) | none; realised volatility of the last 1, 3 and 12 months | residual standard deviation |
 
 ### How MCLLR works
 
@@ -140,9 +164,10 @@ Locality is enforced by *sampling*, not by weighting the regression. Limiting ca
 
 ## Data
 
-Monthly Fama/French 5 Factors (2x3), Kenneth R. French Data Library, July 1963 – November 2025.
-Features: the five factors at month *t*; target: the market excess return at month *t + 1* (or its
-absolute value for the risk-forecasting experiment). The file is validated before use; validation
+Monthly Fama/French 5 Factors (2x3), Kenneth R. French Data Library, July 1963 – November 2025, and the
+daily version of the same file (used only to measure realised volatility). Features: the five factors at
+month *t* (optionally plus realised volatility of month *t* and its 3/12-month means); targets: realised
+volatility of month *t + 1* (risk) or the market excess return of month *t + 1* (return). The file is validated before use; validation
 found and removed a duplicated 68-month block in the originally committed copy. Source, processing
 and citations: [`docs/DATA.md`](docs/DATA.md).
 
