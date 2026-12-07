@@ -1,0 +1,63 @@
+# Models for the synthetic experiments (scripts/run_synthetic_experiments.py).
+# Data come from lrd.synthetic (scenarios in lrd/synthetic/scenarios.py), not from a file:
+# dataset_path is only a label. Feature columns match the real "factors_rv" set:
+#   0-4 factors at t, 5-7 RVOL_t, RVOL_3m, RVOL_12m.
+# The protocol is identical to the real experiments (240-month train, 12-month test,
+# nested tuning); grids are smaller to keep 4 scenarios x 2 targets x 5 seeds affordable.
+dataset_path: synthetic
+target: return            # overridden per run (return / realized_vol)
+features: factors_rv
+random_state: 42
+benchmark: historical_mean
+
+evaluation:
+  train_window: 240
+  test_window: 12
+
+tuning:
+  inner_train_window: 180
+  inner_test_window: 12
+
+models:
+  - name: historical_mean
+    model_type: historical_mean
+
+  - name: har
+    model_type: ridge
+    preprocessing: [{select: [5, 6, 7]}, standardize]
+    grid: {alpha: [0.0, 0.1, 1.0]}
+
+  - name: ridge_factors
+    model_type: ridge
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    grid: {alpha: [0.1, 1.0, 10.0]}
+
+  - name: local_ridge_factors
+    model_type: local_ridge
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {bandwidth: 2.0}
+    grid: {alpha: [0.1, 1.0, 10.0]}
+
+  - name: mcllr_factors
+    model_type: mcllr_improved
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {bandwidth: 2.0, n_simulations: 30, subsample_size: 120, predictive_std: true}
+    grid: {alpha: [0.1, 1.0, 10.0]}
+
+  - name: local_ridge_regime
+    model_type: local_ridge_regime
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {bandwidth: 1.0, state_window: 12}
+    grid: {alpha: [0.1, 1.0, 10.0]}
+
+  - name: mcllr_regime
+    model_type: mcllr_regime
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {bandwidth: 1.0, n_simulations: 30, subsample_size: 120, predictive_std: true, state_window: 12}
+    grid: {alpha: [0.1, 1.0, 10.0]}
+
+  - name: mcllr_regime_rv
+    model_type: mcllr_regime
+    preprocessing: [standardize]
+    params: {bandwidth: 1.0, n_simulations: 30, subsample_size: 120, predictive_std: true, state_window: 12}
+    grid: {alpha: [0.1, 1.0, 10.0]}

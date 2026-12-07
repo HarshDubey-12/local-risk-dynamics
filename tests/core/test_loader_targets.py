@@ -24,4 +24,4 @@ def test_unknown_target():
 
 
 def test_targets_documented():
-    assert set(TARGETS) == {"return", "abs_return"}
+    assert set(TARGETS) == {"return", "abs_return", "sq_return", "realized_vol", "log_realized_vol"}

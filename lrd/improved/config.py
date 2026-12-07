@@ -25,7 +25,7 @@ from typing import Any, Dict, List
 import yaml
 
 from lrd.core.base import LocalRiskModel
-from lrd.core.data.loader import TARGETS
+from lrd.core.data.loader import FEATURE_SETS, TARGETS
 from lrd.improved.models import MODEL_REGISTRY, STOCHASTIC_MODELS
 from lrd.improved.preprocessing import PreparedModel, build_transformer
 from lrd.improved.tuning import TunedModel, expand_grid
@@ -83,7 +83,8 @@ class ImprovedExperimentConfig:
     dataset_path: str
     models: List[ImprovedModelConfig]
     benchmark: str = "historical_mean"
-    target: str = "return"  # "return" or "abs_return" (volatility proxy); see lrd.core.data.loader
+    target: str = "return"  # "return" or a risk target (realized_vol, abs_return, ...); see lrd.core.data.loader
+    features: str = "factors"  # "factors" or "factors_rv" (adds realised-volatility columns 5-7)
     random_state: int = 42
     train_window: int = 240
     test_window: int = 12
@@ -103,6 +104,8 @@ class ImprovedExperimentConfig:
             raise ValueError(f"benchmark '{self.benchmark}' must be one of the model names {names}.")
         if self.target not in TARGETS:
             raise ValueError(f"Unknown target '{self.target}'. Expected one of: {sorted(TARGETS)}")
+        if self.features not in FEATURE_SETS:
+            raise ValueError(f"Unknown features '{self.features}'. Expected one of: {sorted(FEATURE_SETS)}")
         for label, value in [("train_window", self.train_window), ("test_window", self.test_window),
                              ("inner_train_window", self.inner_train_window),
                              ("inner_test_window", self.inner_test_window)]:

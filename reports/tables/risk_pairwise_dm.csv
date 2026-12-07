@@ -1,0 +1,11 @@
+Question,A,B,MSE A / MSE B,DM t,DM p,Better
+Deterministic locality vs global (factors),"Local ridge, factor space (deterministic)","Ridge, 5 factors (global)",0.8929692584126678,-3.7549362883093793,0.0001733855773640487,"Local ridge, factor space (deterministic)"
+Stochastic vs deterministic locality (factor space),"MCLLR, factor space (stochastic)","Local ridge, factor space (deterministic)",1.0840273483129186,2.9322063707546966,0.0033656301723983535,"Local ridge, factor space (deterministic)"
+Stochastic vs deterministic locality (regime space),"MCLLR, regime space (stochastic)","Local ridge, regime space (deterministic)",1.0896927986078098,4.354717664062711,1.3323853232733044e-05,"Local ridge, regime space (deterministic)"
+Regime-state vs factor-space locality (MCLLR),"MCLLR, regime space (stochastic)","MCLLR, factor space (stochastic)",1.010894580719908,0.646718824349353,0.5178139376471236,"MCLLR, factor space (stochastic)"
+Regime-state vs factor-space locality (local ridge),"Local ridge, regime space (deterministic)","Local ridge, factor space (deterministic)",1.005638812298055,0.20987449219294924,0.8337656311303221,"Local ridge, factor space (deterministic)"
+Proposed (factors only) vs global ridge,"MCLLR, regime space (stochastic)","Ridge, 5 factors (global)",0.9785490852029336,-0.9664183182596827,0.333834901445713,"MCLLR, regime space (stochastic)"
+Do the five factors add to HAR?,"Ridge, 5 factors + RV (global)",HAR (realised-vol history),0.974445746502785,-1.2706508096494318,0.20385290254975755,"Ridge, 5 factors + RV (global)"
+Stochastic regime locality vs global (+ RV),"MCLLR, regime space, + RV (stochastic)","Ridge, 5 factors + RV (global)",0.9944119645963084,-0.4385557529382652,0.6609834638654501,"MCLLR, regime space, + RV (stochastic)"
+Stochastic vs deterministic locality (+ RV),"MCLLR, regime space, + RV (stochastic)","Local ridge, regime space, + RV (deterministic)",1.0174436690576032,0.6688734413463823,0.5035762132985687,"Local ridge, regime space, + RV (deterministic)"
+Proposed full model vs HAR,"MCLLR, regime space, + RV (stochastic)",HAR (realised-vol history),0.9690005091723508,-1.4029437068862793,0.16063362613056448,"MCLLR, regime space, + RV (stochastic)"

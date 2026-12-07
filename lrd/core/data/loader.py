@@ -15,19 +15,37 @@ from typing import Tuple
 import numpy as np
 import pandas as pd
 
+from lrd.core.data.risk_targets import (
+    RISK_TARGETS,
+    RV_FEATURE_COLUMNS,
+    build_risk_target,
+    default_daily_path,
+    load_daily_market,
+    monthly_realized,
+    rv_features,
+)
+
 FACTOR_COLUMNS = ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
 ALL_RETURN_COLUMNS = FACTOR_COLUMNS + ["RF"]
 
-# Forecast targets, all built from the market excess return at t+1.
-TARGETS = {
-    "return": "next-month market excess return",
-    "abs_return": "absolute next-month market excess return (a volatility proxy)",
+# Forecast targets, all describing the market excess return at t+1.
+# "return" is the return-forecasting target; the others are risk targets
+# (see lrd.core.data.risk_targets and docs/TARGET_CONSTRUCTION.md).
+TARGETS = {"return": "next-month market excess return", **RISK_TARGETS}
+DAILY_TARGETS = {"realized_vol", "log_realized_vol"}
+
+# Feature sets: what the model sees at month t.
+FEATURE_SETS = {
+    "factors": "the five factor returns at month t",
+    "factors_rv": "the five factors plus realised volatility of month t and its 3/12-month means",
 }
 
 
 def load_fama_french(
     csv_path: str | Path,
     target: str = "return",
+    features: str = "factors",
+    daily_path: str | Path | None = None,
 ) -> Tuple[np.ndarray, np.ndarray, pd.DatetimeIndex]:
     """
     Load and preprocess the Fama-French five-factor dataset.
@@ -36,10 +54,17 @@ def load_fama_french(
     ----------
     csv_path : str or Path
         Path to the raw Fama-French CSV file.
-    target : {"return", "abs_return"}, default="return"
-        ``"return"``: next-month market excess return.
-        ``"abs_return"``: its absolute value, a simple proxy for next-month
-        market volatility (risk forecasting).
+    target : str, default="return"
+        ``"return"``: next-month market excess return (return forecasting).
+        Risk forecasting: ``"realized_vol"`` (from daily data, the primary
+        risk target), ``"log_realized_vol"``, or the monthly proxies
+        ``"abs_return"`` and ``"sq_return"``. See ``TARGETS``.
+    features : {"factors", "factors_rv"}, default="factors"
+        ``"factors_rv"`` appends RVOL_t, RVOL_3m and RVOL_12m (daily data,
+        months <= t only) after the five factors, which stay in columns 0-4.
+    daily_path : str or Path, optional
+        Daily Fama-French file; defaults to ``<monthly stem>_daily.csv`` next
+        to ``csv_path``. Only read when the target or features need it.
 
     Returns
     -------
@@ -59,6 +84,8 @@ def load_fama_french(
     """
     if target not in TARGETS:
         raise ValueError(f"Unknown target '{target}'. Expected one of: {sorted(TARGETS)}")
+    if features not in FEATURE_SETS:
+        raise ValueError(f"Unknown feature set '{features}'. Expected one of: {sorted(FEATURE_SETS)}")
 
     csv_path = Path(csv_path)
     if not csv_path.exists():
@@ -87,7 +114,23 @@ def load_fama_french(
 
     X = df[FACTOR_COLUMNS].to_numpy(dtype=float)
     next_month = df["Mkt-RF"].shift(-1).to_numpy(dtype=float)
-    y = np.abs(next_month) if target == "abs_return" else next_month
 
-    valid = ~np.isnan(y)
+    rvol = None
+    if target in DAILY_TARGETS or features == "factors_rv":
+        daily = load_daily_market(daily_path or default_daily_path(csv_path))
+        # Realised volatility of each monthly row's month (NaN where daily data is missing).
+        rvol = monthly_realized(daily)["rvol"].reindex(pd.DatetimeIndex(df["Date"]))
+        rvol.index = df.index
+
+    if target == "return":
+        y = next_month
+    else:
+        next_rvol = None if rvol is None else rvol.shift(-1).to_numpy(dtype=float)
+        y = build_risk_target(next_month, next_rvol, target)
+
+    if features == "factors_rv":
+        extra = rv_features(rvol)[RV_FEATURE_COLUMNS].to_numpy(dtype=float)
+        X = np.column_stack([X, extra])
+
+    valid = ~np.isnan(y) & ~np.isnan(X).any(axis=1)
     return X[valid], y[valid], pd.DatetimeIndex(df.loc[valid, "Date"])

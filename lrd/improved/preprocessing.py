@@ -95,11 +95,37 @@ class Winsorizer(Transformer):
         return f"winsorize({self.quantile:g})"
 
 
-TRANSFORMERS = {"standardize": Standardizer, "winsorize": Winsorizer}
+class ColumnSelector(Transformer):
+    """Keep only the given feature columns (by position).
+
+    Lets models in one experiment see different feature sets, e.g. the HAR
+    benchmark uses only the realised-volatility columns of ``factors_rv``.
+    """
+
+    def __init__(self, columns: Sequence[int]) -> None:
+        columns = list(columns)
+        if not columns or not all(isinstance(c, int) and c >= 0 for c in columns):
+            raise ValueError("select needs a non-empty list of non-negative column positions.")
+        self.columns = columns
+
+    def fit(self, X: np.ndarray) -> "ColumnSelector":
+        if max(self.columns) >= X.shape[1]:
+            raise ValueError(f"select {self.columns} is out of range for {X.shape[1]} features.")
+        return self
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        return X[:, self.columns]
+
+    @property
+    def name(self) -> str:
+        return f"select({','.join(map(str, self.columns))})"
+
+
+TRANSFORMERS = {"standardize": Standardizer, "winsorize": Winsorizer, "select": ColumnSelector}
 
 
 def build_transformer(spec: str | dict) -> Transformer:
-    """Create a transformer from a config entry: ``"standardize"`` or ``{"winsorize": 0.01}``."""
+    """Create a transformer from a config entry: ``"standardize"``, ``{"winsorize": 0.01}`` or ``{"select": [0, 1]}``."""
     if isinstance(spec, str):
         name, args = spec, ()
     elif isinstance(spec, dict) and len(spec) == 1:

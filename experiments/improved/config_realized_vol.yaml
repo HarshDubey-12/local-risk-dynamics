@@ -1,0 +1,103 @@
+# PRIMARY RISK EXPERIMENT: forecast next-month REALISED VOLATILITY.
+#
+#   target  RVOL_{t+1} = sqrt( sum over trading days d of month t+1 of (Mkt-RF_d)^2 )
+#           built from the daily Fama-French five-factor file (docs/TARGET_CONSTRUCTION.md)
+#   features (feature set "factors_rv"), all known at the end of month t:
+#           columns 0-4  Mkt-RF, SMB, HML, RMW, CMA   (monthly factor returns at t)
+#           columns 5-7  RVOL_t, RVOL_3m, RVOL_12m     (realised vol of t and its 3/12-month means)
+#
+# Models are arranged as matched pairs so each comparison isolates one design choice:
+#   global vs local, deterministic vs stochastic locality, factor-space vs regime-state locality,
+#   five factors only vs five factors + realised-volatility history.
+#
+# Run:  python main.py --system improved --improved-config experiments/improved/config_realized_vol.yaml
+#       python scripts/run_risk_study.py      (all risk targets + tables/figures)
+dataset_path: data/raw/F-F_Research_Data_5_Factors_2x3.csv
+target: realized_vol
+features: factors_rv
+random_state: 42
+benchmark: historical_mean
+
+evaluation:
+  train_window: 240
+  test_window: 12
+
+tuning:
+  inner_train_window: 180
+  inner_test_window: 12
+
+validation:
+  strict: true
+  outlier_threshold: 5.0
+
+models:
+  # --- benchmarks -------------------------------------------------------------
+  - name: historical_mean            # training-window mean of the target
+    model_type: historical_mean
+
+  - name: har                        # HAR-type volatility model (Corsi 2009), monthly frequency
+    model_type: ridge
+    preprocessing: [{select: [5, 6, 7]}, standardize]
+    grid:
+      alpha: [0.0, 0.01, 0.1, 1.0]
+
+  # --- five factors only --------------------------------------------------------
+  - name: ridge_factors              # global
+    model_type: ridge
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    grid:
+      alpha: [0.1, 1.0, 10.0, 30.0]
+
+  - name: local_ridge_factors        # deterministic locality, factor space
+    model_type: local_ridge
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    grid:
+      bandwidth: [1.0, 2.0, 3.0]
+      alpha: [1.0, 10.0, 30.0]
+
+  - name: mcllr_factors              # stochastic locality, factor space
+    model_type: mcllr_improved
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {n_simulations: 50, subsample_size: 160, predictive_std: true}
+    grid:
+      bandwidth: [1.0, 2.0, 3.0]
+      alpha: [1.0, 10.0, 30.0]
+
+  - name: local_ridge_regime         # deterministic locality, regime space
+    model_type: local_ridge_regime
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {state_window: 12}
+    grid:
+      bandwidth: [0.5, 1.0, 2.0]
+      alpha: [1.0, 10.0, 30.0]
+
+  - name: mcllr_regime               # stochastic locality, regime space
+    model_type: mcllr_regime
+    preprocessing: [{select: [0, 1, 2, 3, 4]}, standardize]
+    params: {n_simulations: 50, subsample_size: 160, predictive_std: true, state_window: 12}
+    grid:
+      bandwidth: [0.5, 1.0, 2.0]
+      alpha: [1.0, 10.0, 30.0]
+
+  # --- five factors + realised-volatility history -------------------------------
+  - name: ridge_factors_rv           # global
+    model_type: ridge
+    preprocessing: [standardize]
+    grid:
+      alpha: [0.01, 0.1, 1.0, 10.0]
+
+  - name: local_ridge_regime_rv      # deterministic locality, regime space
+    model_type: local_ridge_regime
+    preprocessing: [standardize]
+    params: {state_window: 12}
+    grid:
+      bandwidth: [0.5, 1.0, 2.0]
+      alpha: [0.1, 1.0, 10.0]
+
+  - name: mcllr_regime_rv            # stochastic locality, regime space (full proposed model)
+    model_type: mcllr_regime
+    preprocessing: [standardize]
+    params: {n_simulations: 50, subsample_size: 160, predictive_std: true, state_window: 12}
+    grid:
+      bandwidth: [0.5, 1.0, 2.0]
+      alpha: [0.1, 1.0, 10.0]

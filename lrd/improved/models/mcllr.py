@@ -100,7 +100,8 @@ class ImprovedMCLLR(LocalRiskModel):
         """Squared kernel distances (n_query, n_train); subclasses may use other locality spaces."""
         return np.sum((X[:, None, :] - self.X_train_[None, :, :]) ** 2, axis=2)
 
-    def _predict_one(self, x0: np.ndarray, sq_dist: np.ndarray) -> tuple[float, float]:
+    def _predict_one(self, x0: np.ndarray, sq_dist: np.ndarray) -> tuple[float, float, float]:
+        """Mean forecast, epistemic variance and aleatoric variance for one query point."""
         # Log-weights relative to the nearest point: no underflow at any bandwidth.
         log_w = -(sq_dist - sq_dist.min()) / (2 * self.bandwidth**2)
         idx = self._sample_neighbourhoods(log_w)
@@ -110,18 +111,29 @@ class ImprovedMCLLR(LocalRiskModel):
         beta = ridge_solve(D, ys, self.alpha * self.subsample_size)  # (k, p+1)
         preds = beta @ add_intercept(x0[None, :])[0]  # (k,)
 
-        variance = preds.var()
-        if self.predictive_std:
-            resid = ys - np.einsum("kmp,kp->km", D, beta)
-            dof = max(self.subsample_size - D.shape[-1], 1)
-            variance += float(np.mean(np.sum(resid**2, axis=1) / dof))
-        return float(preds.mean()), float(np.sqrt(variance))
+        # Epistemic: disagreement between the K local models (neighbourhood and
+        # estimation uncertainty). Aleatoric: mean residual variance of the local
+        # fits (noise the local linear model cannot explain).
+        epistemic = float(preds.var())
+        resid = ys - np.einsum("kmp,kp->km", D, beta)
+        dof = max(self.subsample_size - D.shape[-1], 1)
+        aleatoric = float(np.mean(np.sum(resid**2, axis=1) / dof))
+        return float(preds.mean()), epistemic, aleatoric
 
-    def predict_with_uncertainty(self, X: np.ndarray):
+    def predict_components(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Mean forecast, epistemic variance and aleatoric variance for every row of ``X``.
+
+        Used by the uncertainty ablation (scripts/run_uncertainty_ablation.py).
+        """
         X = check_predict_inputs(X, self.n_features_)
         distances = self._query_distances(X)
-        out = np.array([self._predict_one(x0, d) for x0, d in zip(X, distances)]).reshape(-1, 2)
-        return out[:, 0], out[:, 1]
+        out = np.array([self._predict_one(x0, d) for x0, d in zip(X, distances)]).reshape(-1, 3)
+        return out[:, 0], out[:, 1], out[:, 2]
+
+    def predict_with_uncertainty(self, X: np.ndarray):
+        mean, epistemic, aleatoric = self.predict_components(X)
+        variance = epistemic + aleatoric if self.predictive_std else epistemic
+        return mean, np.sqrt(variance)
 
     def predict(self, X: np.ndarray) -> np.ndarray:
         return self.predict_with_uncertainty(X)[0]

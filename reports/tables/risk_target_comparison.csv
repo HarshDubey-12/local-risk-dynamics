@@ -1,0 +1,25 @@
+Target,Model,OOS R² on own target (%),DM p,Corr. with realised vol
+|r(t+1)| (monthly proxy),Historical mean,0.0,1.0,-0.3074368356131244
+|r(t+1)| (monthly proxy),HAR (realised-vol history),14.963025820333709,0.0006765097714991188,0.5573844607615593
+|r(t+1)| (monthly proxy),"Ridge, 5 factors (global)",2.5961862245452383,0.08848706611730658,0.06309078133870907
+|r(t+1)| (monthly proxy),"MCLLR, regime space (stochastic)",4.650395432725862,0.0008073047553352552,0.19139103426398713
+|r(t+1)| (monthly proxy),"Ridge, 5 factors + RV (global)",12.814834240363982,0.0035051951497904583,0.5455548371375536
+|r(t+1)| (monthly proxy),"MCLLR, regime space, + RV (stochastic)",13.537976443991816,0.001186038104594251,0.5334417437859806
+r(t+1)² (monthly proxy),Historical mean,0.0,1.0,-0.35769261104951017
+r(t+1)² (monthly proxy),HAR (realised-vol history),10.460081262403008,0.010709512188641123,0.49193523690299645
+r(t+1)² (monthly proxy),"Ridge, 5 factors (global)",1.3279284427299864,0.2874818427134983,0.04910685662556579
+r(t+1)² (monthly proxy),"MCLLR, regime space (stochastic)",3.0960260467763345,0.00963556007150783,0.15439819297052892
+r(t+1)² (monthly proxy),"Ridge, 5 factors + RV (global)",9.147464489442203,0.004059762191726138,0.4301706798424663
+r(t+1)² (monthly proxy),"MCLLR, regime space, + RV (stochastic)",9.037255663832799,0.008179384975639633,0.428943985041481
+"RVOL(t+1) (daily, primary)",Historical mean,0.0,1.0,0.06168344494497241
+"RVOL(t+1) (daily, primary)",HAR (realised-vol history),38.2989913993136,2.77666555399538e-06,0.6078578366025728
+"RVOL(t+1) (daily, primary)","Ridge, 5 factors (global)",8.008643752256328,0.02256642394423648,0.26786888463901154
+"RVOL(t+1) (daily, primary)","MCLLR, regime space (stochastic)",9.981942497193263,2.7524021160268893e-05,0.35630490415420685
+"RVOL(t+1) (daily, primary)","Ridge, 5 factors + RV (global)",39.87571461412938,1.7553059212393812e-06,0.6211529905836553
+"RVOL(t+1) (daily, primary)","MCLLR, regime space, + RV (stochastic)",40.21169124948728,1.793032568471038e-06,0.6244235363458045
+log RVOL(t+1) (daily),Historical mean,0.0,1.0,0.05512376083120932
+log RVOL(t+1) (daily),HAR (realised-vol history),41.927416342157805,3.878215603732788e-16,0.5339780179019105
+log RVOL(t+1) (daily),"Ridge, 5 factors (global)",5.792766740503841,0.06939357634097319,0.2988352076038836
+log RVOL(t+1) (daily),"MCLLR, regime space (stochastic)",11.584974028679518,4.3590806474177283e-08,0.36215990889041244
+log RVOL(t+1) (daily),"Ridge, 5 factors + RV (global)",43.3793878207979,8.370751935915117e-17,0.5426691606024133
+log RVOL(t+1) (daily),"MCLLR, regime space, + RV (stochastic)",44.512381585444025,5.945302127592415e-17,0.5515781820725739

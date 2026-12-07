@@ -31,7 +31,7 @@ from lrd.improved.tuning import TunedModel
 class ImprovedResults:
     """Everything one improved-pipeline run produces."""
 
-    validation: ValidationReport
+    validation: ValidationReport | None  # None for in-memory (e.g. synthetic) data
     summary: pd.DataFrame      # one row per model, metrics over all test months
     folds: pd.DataFrame        # per-fold metrics from the core evaluator
     predictions: pd.DataFrame  # date, y_true, <model>_pred, <model>_std
@@ -45,7 +45,8 @@ class ImprovedResults:
         self.folds.to_csv(output_dir / "folds.csv", index=False)
         self.predictions.to_csv(output_dir / "predictions.csv", index=False)
         self.tuning.to_csv(output_dir / "tuning.csv", index=False)
-        (output_dir / "validation_report.md").write_text(self.validation.to_markdown(), encoding="utf-8")
+        if self.validation is not None:
+            (output_dir / "validation_report.md").write_text(self.validation.to_markdown(), encoding="utf-8")
         return output_dir
 
 
@@ -70,8 +71,19 @@ class ImprovedPipeline:
             report.raise_if_invalid()
 
         # 2. Load once; folds are shared by every model.
-        X, y, dates = load_fama_french(cfg.dataset_path, target=cfg.target)
+        X, y, dates = load_fama_french(cfg.dataset_path, target=cfg.target, features=cfg.features)
+        return self.evaluate(X, y, dates, validation=report, log=log)
 
+    def evaluate(self, X: np.ndarray, y: np.ndarray, dates: pd.DatetimeIndex,
+                 validation: ValidationReport | None = None,
+                 log: Callable[[str], None] = print) -> ImprovedResults:
+        """Walk-forward evaluation of every configured model on given arrays.
+
+        ``run`` calls this on the Fama-French data; the synthetic experiments
+        (lrd.synthetic) call it directly on simulated data.
+        """
+        cfg = self.config
+        report = validation
         fold_frames, tuning_rows = [], []
         predictions: pd.DataFrame | None = None
         errors: Dict[str, np.ndarray] = {}
@@ -119,7 +131,7 @@ class ImprovedPipeline:
         bench = errors[cfg.benchmark]
         bench_pred = y_true - bench
         variance = None
-        if cfg.target == "return":  # market timing only makes sense for return forecasts
+        if cfg.target == "return" and validation is not None:  # market timing: return forecasts on real data
             variance = trailing_variance(pd.Series(X[:, 0], index=dates)).reindex(predictions["date"]).to_numpy()
         rows = []
         for model_cfg in cfg.models:
