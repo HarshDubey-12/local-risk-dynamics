@@ -239,7 +239,22 @@ correlate 0.53–0.56 with realised volatility — the gap is target noise.
 
 ### 7e. Synthetic experiments
 
-<!-- SYNTHETIC ASSESSMENT -->
+On regime-switching data with a known oracle (4 scenarios × 5 seeds, same protocol; full write-up in
+`docs/SYNTHETIC_EXPERIMENTS.md`):
+
+| Scenario / target | Oracle | HAR | Global ridge | Best local, 5 factors |
+|---|---|---|---|---|
+| stable / return (control) | +1.5% | −0.7% | −0.1% | −0.4% (MCLLR, factor) |
+| beta_switching / return | +8.3% | −0.7% | +0.3% | +1.4% (local ridge, factor) |
+| vol_switching / RV | +63.5% | +53.3% | −1.4% | +10.5% (local ridge, regime) |
+| full / RV | +63.8% | +53.4% | +0.3% | +9.2% (MCLLR, regime) |
+
+- Locality has a variance cost when there are no regimes, and recovers only part of a regime-dependent signal.
+- Volatility persistence captures most of the predictable risk, which matches the real data.
+- Deterministic local ridge is more accurate in factor space. In regime space it is unstable across seeds (sd 9–15
+  points against 2–4 for MCLLR): this is the one place where stochastic averaging helps.
+- Regime-state locality helps most in calm months and factor-space locality in crisis months, which explains why the two tie on real data.
+- Locality gains grow with the training window (local ridge, regime state: +5.0% → +18.5% from 120 to 480 months).
 
 ---
 

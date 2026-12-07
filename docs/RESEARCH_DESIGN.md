@@ -49,7 +49,9 @@ neighbourhoods perform the same. Once past realised volatility is available, eve
 reaches 38-41% OOS R², and neither the factors nor locality significantly improve on the HAR
 benchmark. MCLLR's Monte Carlo spread alone gives badly under-covering intervals (5-14% at the
 95% level). Adding the residual variance produces calibrated intervals (92-95%). The synthetic
-experiments support these results: <!-- SYNTHETIC SUMMARY -->. The contribution is an evidence-based
+experiments support these results. With known volatility regimes, persistence recovers about 84% of the
+oracle's accuracy and five-factor locality 12–17%. Locality costs accuracy when no regimes exist, and its
+gains grow with the length of the training window. The contribution is an evidence-based
 map of where locality adds value in linear financial forecasting (risk, not returns) and of
 which form of locality to use. It also includes a reusable methodology for building risk
 targets and evaluating uncertainty from public factor data.

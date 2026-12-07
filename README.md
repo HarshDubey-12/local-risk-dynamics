@@ -37,7 +37,11 @@ Start here: [`docs/RESEARCH_DESIGN.md`](docs/RESEARCH_DESIGN.md) (title, abstrac
   its own); adding local residual variance gives 92.5–95% coverage.
 - **Target construction matters:** the monthly proxy |r| correlates only 0.52 with realised volatility and
   shows a third or less of its predictability.
-<!-- SYNTHETIC BULLET -->
+- **Synthetic data with a known oracle** confirm the mechanisms. Locality costs 0.4–1.3 points when
+  there are no regimes, and recovers only part of switching loadings (+1.4% vs an oracle +8.3%). With
+  volatility regimes, HAR reaches about 84% of the oracle's accuracy and five-factor locality 12–17%.
+  Locality gains grow with the training window (local ridge 5–6% → 13–19% from 120 to 480 months).
+  [`docs/SYNTHETIC_EXPERIMENTS.md`](docs/SYNTHETIC_EXPERIMENTS.md)
 
 **Returns (secondary):** as originally specified MCLLR is significantly worse than the historical mean
 (−6.6% OOS R²; 95% intervals cover 36%). The improved MCLLR is the best return model (+0.36%, Clark–West
